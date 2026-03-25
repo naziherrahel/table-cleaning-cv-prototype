@@ -7,9 +7,10 @@ __pycache__/
 
 yolov8n.pt
 
-artifacts/
 *.log
 videos/
+artifacts/sample_frames/
+artifacts/check_*
 
 # Generated outputs
-output.mp4
+artifacts/output.mp4

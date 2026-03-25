@@ -316,13 +316,13 @@ class DebouncedStateTracker:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Prototype table cleaning event detector for one table ROI.")
     parser.add_argument("--video", required=True, help="Path to input MP4 video.")
-    parser.add_argument("--output", default="output.mp4", help="Path to annotated output video.")
-    parser.add_argument("--events-csv", default="events.csv", help="Path to event log CSV.")
-    parser.add_argument("--delays-csv", default="delays.csv", help="Path to paired delay CSV.")
-    parser.add_argument("--summary", default="summary.txt", help="Path to text summary.")
+    parser.add_argument("--output", default="artifacts/output.mp4", help="Path to annotated output video.")
+    parser.add_argument("--events-csv", default="artifacts/events.csv", help="Path to event log CSV.")
+    parser.add_argument("--delays-csv", default="artifacts/delays.csv", help="Path to paired delay CSV.")
+    parser.add_argument("--summary", default="artifacts/summary.txt", help="Path to text summary.")
     parser.add_argument(
         "--problem-frame",
-        default="problem_frame.jpg",
+        default="artifacts/problem_frame.jpg",
         help="Path to a saved frame with nearby-people ambiguity around the monitored table.",
     )
     parser.add_argument("--roi", help="Manual ROI as x,y,w,h in original frame coordinates.")
@@ -624,7 +624,7 @@ def update_readme_selection(readme_path: Path, video_path: Path, roi: Roi, table
             "",
             "Кадр с выбранным ROI также обновляется автоматически:",
             "",
-            "![Selected ROI](selected_table_roi.jpg)",
+            "![Selected ROI](artifacts/selected_table_roi.jpg)",
             end_marker,
         ]
     )
@@ -680,7 +680,7 @@ def update_readme_results(
             "",
             *delay_lines,
             "",
-            "Скриншот проблемного кадра (`problem_frame.jpg`) обновляется автоматически по самому неоднозначному моменту рядом с ROI.",
+            "Скриншот проблемного кадра (`artifacts/problem_frame.jpg`) обновляется автоматически по самому неоднозначному моменту рядом с ROI.",
             end_marker,
         ]
     )
@@ -1369,7 +1369,7 @@ def main() -> None:
     delays_csv_path = Path(args.delays_csv)
     summary_path = Path(args.summary)
     problem_frame_path = Path(args.problem_frame)
-    selected_roi_path = Path("selected_table_roi.jpg")
+    selected_roi_path = Path("artifacts/selected_table_roi.jpg")
     readme_path = Path("README.md")
 
     for path in [output_path, events_csv_path, delays_csv_path, summary_path, problem_frame_path, selected_roi_path]:
