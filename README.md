@@ -46,6 +46,13 @@
 pip install -r requirements.txt
 ```
 
+Если в системе установлено несколько версий Python, на Windows надёжнее запускать скрипт через интерпретатор из локального виртуального окружения:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py --video videos/video_2.mp4
+```
+
 ## Среда выполнения
 
 - ноутбук: `Intel Core i5-2520M`, `16 GB RAM`, `SSD`
