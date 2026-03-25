@@ -1,0 +1,7 @@
+video=videos\video_2.mp4
+roi=291,292,929,788
+fps=14.999994770240997
+processed_frames=14341
+events_count=13
+delay_pairs=4
+mean_delay_sec=87.33336378216302

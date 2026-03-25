@@ -1,0 +1,14 @@
+frame_index,timestamp_sec,timestamp_hhmmss,event,state,people_in_roi
+3370,224.66674499686215,00:03:44.667,table_empty,empty,0
+5970,398.00013876298726,00:06:38.000,table_occupied,occupied,1
+5970,398.00013876298726,00:06:38.000,approach_after_empty,occupied,1
+6160,410.6668098458964,00:06:50.667,table_empty,empty,1
+6190,412.6668105431978,00:06:52.667,table_occupied,occupied,1
+6190,412.6668105431978,00:06:52.667,approach_after_empty,occupied,1
+6280,418.6668126351022,00:06:58.667,table_empty,empty,1
+8840,589.3335388048254,00:09:49.334,table_occupied,occupied,1
+8840,589.3335388048254,00:09:49.334,approach_after_empty,occupied,1
+8930,595.3335408967297,00:09:55.334,table_empty,empty,1
+8980,598.6668753922321,00:09:58.667,table_occupied,occupied,1
+8980,598.6668753922321,00:09:58.667,approach_after_empty,occupied,1
+9030,602.0002098877345,00:10:02.000,table_empty,empty,0

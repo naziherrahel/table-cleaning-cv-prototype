@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+yolov8n.pt
+
+artifacts/
+*.log
+videos/
+
+# Generated outputs
+output.mp4
