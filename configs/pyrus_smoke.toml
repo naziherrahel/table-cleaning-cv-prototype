@@ -1,0 +1,30 @@
+[pyrus]
+enabled = true
+base_url = "https://api.pyrus.com"
+form_id = 2416863
+bot_login_env = "PYRUS_BOT_LOGIN"
+bot_key_env = "PYRUS_SECURITY_KEY"
+max_retries = 3
+event_types = ["approach_after_empty"]
+attachment_artifacts = ["event_snapshot"]
+comment_template = "CV событие: {event_type_ru}. Ресторан: {restaurant_name}. {table_label_ru}. Время: {relative_timestamp_hhmmss}. Рекомендация: {recommended_action_ru}"
+
+[pyrus.field_map]
+"id:2" = "event_type_ru"
+"id:3" = "restaurant_name"
+"id:6" = "table_label_ru"
+"id:7" = "relative_timestamp_hhmmss"
+"id:14" = "recommended_action_ru"
+"id:16" = "status_choice_new"
+"id:13" = "attachment_objects"
+
+[[deployments]]
+id = "dodo-pyrus-smoke-video-2"
+restaurant_id = "RU-DEMO-001"
+restaurant_name = "Dodo Pizza Demo"
+city = "Irkutsk"
+timezone = "Asia/Irkutsk"
+camera_id = "hall-cam-02"
+table_id = "1"
+video_patterns = ["video_2.mp4"]
+roi = [291, 292, 929, 788]

@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 
 yolov8n.pt
+configs/*.local.toml
 
 *.log
 videos/
@@ -14,3 +15,11 @@ artifacts/check_*
 
 # Generated outputs
 artifacts/output.mp4
+artifacts/events.normalized.jsonl
+artifacts/*.sqlite
+artifacts/validation*
+artifacts/pyrus_*
+artifacts/scanonly_*
+artifacts/segment_scan_*
+artifacts/stream_*
+artifacts/worker_*

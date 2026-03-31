@@ -1,0 +1,90 @@
+# Demo deployment config for the Dodo table-cleaning CV project.
+# The current sample videos are mapped to explicit camera/table calibrations.
+
+[defaults]
+model = "yolov8n.pt"
+conf_threshold = 0.40
+overlap_threshold = 0.03
+center_margin_ratio = 0.08
+context_padding = 220
+frame_stride = 10
+confirmation_steps = 3
+imgsz = 640
+device = "cpu"
+tracker = "bytetrack.yaml"
+min_occupancy_sec = 2.0
+table_id = "1"
+occlusion_hold_sec = 2.0
+show_candidate_boxes = false
+output_scale = 0.5
+output_frame_step = 2
+show = false
+preview_scale = 0.6
+progress_every = 500
+
+[pyrus]
+enabled = false
+base_url = "https://api.pyrus.com"
+form_id = 0
+bot_login_env = "PYRUS_BOT_LOGIN"
+bot_key_env = "PYRUS_SECURITY_KEY"
+max_retries = 3
+event_types = ["table_empty", "approach_after_empty"]
+attachment_artifacts = ["problem_frame", "summary", "normalized_events"]
+comment_template = "CV event {event_type} for restaurant {restaurant_name}, table {table_id}, camera {camera_id}, relative time {relative_timestamp_hhmmss}."
+
+[pyrus.field_map]
+event_id = "event_id"
+dedupe_key = "dedupe_key"
+event_type = "event_type"
+state = "state"
+restaurant_id = "restaurant_id"
+restaurant_name = "restaurant_name"
+camera_id = "camera_id"
+table_id = "table_id"
+city = "city"
+timezone = "timezone"
+relative_timestamp_hhmmss = "relative_timestamp_hhmmss"
+people_in_roi = "people_in_roi"
+signal_label = "signal_label"
+presence_score = "presence_score"
+pipeline_version = "pipeline_version"
+model_name = "model_name"
+source_video_name = "source_video_name"
+source_run_id = "source_run_id"
+
+[[deployments]]
+id = "dodo-demo-video-1"
+restaurant_id = "RU-DEMO-001"
+restaurant_name = "Dodo Pizza Demo"
+city = "Irkutsk"
+timezone = "Asia/Irkutsk"
+camera_id = "hall-cam-01"
+table_id = "1"
+video_patterns = ["video_1.mp4"]
+roi = [840, 600, 500, 790]
+
+[[deployments]]
+id = "dodo-demo-video-2"
+restaurant_id = "RU-DEMO-001"
+restaurant_name = "Dodo Pizza Demo"
+city = "Irkutsk"
+timezone = "Asia/Irkutsk"
+camera_id = "hall-cam-02"
+table_id = "1"
+video_patterns = ["video_2.mp4"]
+roi = [291, 292, 929, 788]
+
+[[deployments]]
+id = "dodo-demo-live-hall-02"
+restaurant_id = "RU-DEMO-001"
+restaurant_name = "Dodo Pizza Demo"
+city = "Irkutsk"
+timezone = "Asia/Irkutsk"
+camera_id = "hall-cam-02"
+table_id = "1"
+source_kind = "stream"
+source_label = "hall-cam-02-live"
+stream_uri_env = "DODO_DEMO_HALL_CAM_02_RTSP"
+fps_hint = 15.0
+roi = [291, 292, 929, 788]

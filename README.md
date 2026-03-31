@@ -1,180 +1,197 @@
-# Прототип детекции состояния столика по видео
+# Table Cleaning CV for Dodo Pizza Russia
 
-Это упрощённый, но рабочий прототип на одном видео, который показывает основной пайплайн: детекция людей около выбранного столика, трекинг людей во времени, фиксация событий, расчёт базовой метрики и сохранение видео с визуализацией.
+[Русская версия](./README.ru.md) | [Production Plan](./docs/pyrus-production-plan.md) | [План Production Readiness](./docs/pyrus-production-plan.ru.md)
 
-## Что входит в результат
+This repository is my production-oriented computer vision project for Dodo Pizza Russia. The goal is simple: detect when a table becomes free, detect when a guest comes back to that table, and route the right waiter-facing incident into Pyrus in a form that is understandable for Russian restaurant staff.
 
-- Все автоматически генерируемые результаты складываются в папку `artifacts/`
-- `main.py` — основной скрипт
-- `requirements.txt` — зависимости
-- `artifacts/output.mp4` — итоговое видео с визуализацией
-- `artifacts/events.csv` — журнал событий
-- `artifacts/delays.csv` — таблица задержек `table_empty -> approach_after_empty`
-- `artifacts/summary.txt` — краткая сводка по результату
-- `artifacts/selected_table_roi.jpg` — автоматически сохранённый кадр с выбранным столиком
-- `artifacts/problem_frame.jpg` — автоматически сохранённый пример неоднозначного кадра
-- `Dockerfile` — опциональный запуск в контейнере
+I started from a single-video prototype, but the branch `codex/pyrus-production-readiness` is no longer just a demo script. It already includes a structured runtime, a durable event store, a continuous stream worker, and a real Pyrus integration that creates Russian-language waiter tasks with screenshots.
 
-## Ссылка на итоговое видео
+## What The System Does
 
-Из-за размера итоговый ролик удобнее смотреть по внешней ссылке:
+- monitors one calibrated table area per camera;
+- detects `table_empty`, `table_occupied`, and `approach_after_empty`;
+- stores normalized business events locally before any external sync;
+- creates waiter-facing Pyrus tasks in Russian;
+- supports both offline video validation and long-running camera-style processing.
 
-[output.mp4 на Google Drive](https://drive.google.com/file/d/1sJ43n8hrEFS7MH8pxNplW6Rx7KCjBvWv/view?usp=sharing)
+## What Is Already Done
 
-## Соответствие ТЗ
+### 1. CV prototype -> production-shaped package
 
-- используется готовая YOLO-модель (`YOLOv8n`) для детекции людей
-- используется встроенный трекинг Ultralytics (`ByteTrack`) для устойчивой логики присутствия у столика
-- отслеживается один выбранный столик
-- поддержан ручной выбор ROI через `cv2.selectROI`
-- на видео основной ROI подписан как `Стол 1`, а служебный оверлей сделан на русском
-- фиксируются события:
-  - `table_empty`
-  - `table_occupied`
-  - `approach_after_empty`
-- события сохраняются в `pandas`
-- считается среднее время между освобождением столика и следующим подходом человека
-- сохраняется видео с цветным bounding box по состоянию столика
+The original monolithic script has been split into the `table_cleaning_cv/` package. The current project now has separate modules for:
 
-## Установка
+- runtime config;
+- ROI and calibration;
+- detection / state tracking;
+- analytics and event contracts;
+- storage and replay;
+- Pyrus integration;
+- continuous stream processing.
 
-Тестировалось на Python `3.11`. Код приведён к синтаксису, совместимому с `Python 3.8+`.
+### 2. Typed config and per-camera calibration
 
-Исходные видео из задания предполагаются внешними входными данными: их нужно положить в папку `videos/`. В репозиторий сами исходные MP4 лучше не включать.
+The project now uses TOML configuration with deployment-level settings for:
 
-```bash
-pip install -r requirements.txt
-```
+- restaurant metadata;
+- camera id;
+- table id;
+- ROI;
+- time zone;
+- Pyrus settings.
 
-Если в системе установлено несколько версий Python, на Windows надёжнее запускать скрипт через интерпретатор из локального виртуального окружения:
+That means the same codebase can be reused for multiple stores or multiple cameras without hardcoding values inside the pipeline.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py --video videos/video_2.mp4
-```
+### 3. Production event contract and local persistence
 
-## Среда выполнения
+Each business event is now exported as normalized JSONL and persisted in SQLite before sync:
 
-- ноутбук: `Intel Core i5-2520M`, `16 GB RAM`, `SSD`
-- режим запуска: `CPU only`, без GPU
-- ОС: `Windows x64`
+- `artifacts/events.normalized.jsonl`
+- `artifacts/event_store.sqlite`
 
+This gives me:
 
-## Запуск
+- durable storage;
+- replay of failed syncs;
+- idempotent event handling;
+- a clean boundary between CV inference and workflow integration.
 
-Базовый запуск:
+### 4. Pyrus integration is real, not mocked
 
-```bash
-python main.py --video videos/video_2.mp4
-```
+The repo now includes a working Pyrus adapter with:
 
-Если нужно выбрать ROI вручную через `cv2.selectROI`:
+- authentication;
+- file upload;
+- task creation;
+- field mapping;
+- replay support;
+- Russian waiter-facing payload mapping.
 
-```bash
-python main.py --video videos/video_2.mp4 --select-roi
-```
+The current smoke configuration is in [configs/pyrus_smoke.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/pyrus_smoke.toml), and it is mapped to a Russian Pyrus form with these fields:
 
-Окно выбора ROI автоматически уменьшается до размера, который помещается на экран; координаты затем переводятся обратно в исходное разрешение кадра.
+- `Что произошло`
+- `Ресторан`
+- `Столик`
+- `Время события`
+- `Что сделать`
+- `статус`
+- `скриншот`
 
-Если нужно передать координаты вручную:
+### 5. Continuous worker for real camera sessions
 
-```bash
-python main.py --video videos/video_2.mp4 --roi 291,292,929,788
-```
+The project now has a long-running worker in [stream_worker.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/stream_worker.py) that:
 
-Если во время обработки нужен live preview:
+- reconnects with exponential backoff;
+- writes heartbeats to JSONL and SQLite;
+- emits events continuously instead of waiting for the source to finish;
+- syncs qualifying events to Pyrus live;
+- keeps running even if Pyrus temporarily fails.
 
-```bash
-python main.py --video videos/video_2.mp4 --show
-```
+That last point is important: Pyrus sync failures are now non-fatal. The worker keeps processing frames, the event remains stored locally, and replay can send it later.
 
-Если нужно поменять номер столика на оверлее или сделать логику занятости строже:
+### 6. Per-event screenshots for waiter tasks
 
-```bash
-python main.py --video videos/video_2.mp4 --table-id 1 --min-occupancy-sec 2.5
-```
+The project now creates a dedicated screenshot for each business event instead of reusing only a generic debug frame. Those screenshots are attached to the normalized event and then sent into the Pyrus file field.
 
-Если нужно удерживать состояние "занят" при коротком перекрытии или показать кандидатные боксы для отладки:
+This is a much better operator experience because the waiter sees the exact event moment, not just a random “problem frame”.
 
-```bash
-python main.py --video videos/video_2.mp4 --occlusion-hold-sec 2.0 --show-candidate-boxes
-```
+## Validated Scenario
 
-Если нужен полный вывод без уменьшения размера и FPS:
-
-```bash
-python main.py --video videos/video_2.mp4 --output-scale 1.0 --output-frame-step 1
-```
-
-## Какое видео и какой столик выбраны
-
-<!-- AUTO_SELECTION_START -->
-Этот блок обновляется автоматически после запуска `main.py`.
-
-Для текущего прогона выбрано `video_2.mp4`.
-
-Выбранный столик помечен как `Стол 1`.
-
-ROI, зафиксированный после выбора мышью через `cv2.selectROI` или через `--roi`:
+The strongest validation slice so far is the `6:30-7:30` segment of `video_2.mp4` with ROI:
 
 - `x=291`
 - `y=292`
 - `w=929`
 - `h=788`
 
-Кадр с выбранным ROI также обновляется автоматически:
+In that slice, the system detects:
 
-![Selected ROI](artifacts/selected_table_roi.jpg)
-<!-- AUTO_SELECTION_END -->
+- `table_empty` at `00:06:50.667`
+- `approach_after_empty` at `00:06:52.667`
 
-## Логика детекции
+The measured delay is `2.0s`, which is recorded in [artifacts/delays.csv](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/artifacts/delays.csv) for the canonical tracked demo and in the short validation runs for production checks.
 
-1. На первом кадре выбирается ROI столика:
-   - либо через `--select-roi`
-   - либо через `--roi`
-   - либо используется заранее заданный ROI для выбранного видео
-2. Вокруг ROI берётся расширенная область
-3. На этой области запускается `YOLOv8n` только по классу `person`
-4. Для каждого человека используется встроенный трекинг, чтобы учитывать не только детекцию в одном кадре, но и устойчивость присутствия одного и того же человека во времени
-5. Внутри ROI используется более строгая внутренняя зона столика, но на итоговом видео она не рисуется, чтобы не перегружать кадр лишней служебной графикой
-6. Для решения о занятости учитывается не весь bbox человека, а его нижняя якорная точка, которая лучше отражает реальное положение человека относительно столика
-7. Таблица считается занятой только тогда, когда один и тот же трек удерживается в строгой внутренней зоне не меньше заданного времени (`--min-occupancy-sec`, по умолчанию `2.0` сек)
-8. Проходящий мимо человек или человек у соседнего столика может кратко пересекать ROI, но не станет occupancy-сигналом без устойчивого удержания внутри внутренней зоны
-9. Если сидящий человек частично перекрывается лампой или другим объектом, логика не опирается на один кадр: используются трекинг, короткое удержание `occupied` и дебаунс смены состояния на нескольких последовательных сэмплах
-10. На итоговом видео по умолчанию рисуются только боксы подтвержденных людей у выбранного столика, чтобы не перегружать кадр; кандидатные боксы можно включить отдельно через `--show-candidate-boxes`
-11. После этого состояния сглаживаются через простую state machine с антидребезгом (`--confirmation-steps`, по умолчанию `3`)
-12. По сменам состояний формируются события
-13. Для каждого `table_empty` ищется следующий `approach_after_empty`, после чего считается задержка
+Most importantly, the live worker path has already been validated against a real Pyrus account and a real Russian waiter-facing form. The latest worker-based smoke run created a real Pyrus task with the event-specific screenshot attached.
 
-## Полученный результат
+## Current Architecture
 
-<!-- AUTO_RESULTS_START -->
-Этот блок обновляется автоматически после завершения `main.py`.
+```text
+camera / video
+    -> ROI-calibrated CV pipeline
+    -> normalized business events
+    -> local JSONL + SQLite event store
+    -> optional live Pyrus sync
+    -> waiter-facing task in Russian
+```
 
-Результат относится к видео `video_2.mp4` и ROI `x=291, y=292, w=929, h=788`.
+This is the right production shape for the project because Pyrus is being used as the workflow layer, not as the real-time source of truth for CV inference.
 
-- обработано кадров: `14341`
-- событий в журнале: `13`
-- валидных пар `empty -> next approach`: `4`
-- средняя задержка: `87.33 сек`
-- итоговое видео: `960x540`, `7.5 FPS`
+## Repository Structure
 
-Наблюдаемые задержки:
+- [main.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/main.py) — compatibility entrypoint
+- [table_cleaning_cv/app.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/app.py) — batch runtime
+- [table_cleaning_cv/stream_worker.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/stream_worker.py) — continuous worker
+- [table_cleaning_cv/integrations/pyrus](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/integrations/pyrus) — Pyrus client, mapping, and sync service
+- [table_cleaning_cv/storage.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/storage.py) — SQLite persistence and replay support
+- [configs/dodo_demo.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/dodo_demo.toml) — demo deployment config
+- [configs/pyrus_smoke.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/pyrus_smoke.toml) — waiter-form Pyrus smoke config
+- [tests](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/tests) — unit and integration tests
 
-- `173.3 сек`
-- `2.0 сек`
-- `170.7 сек`
-- `3.3 сек`
+## How To Run
 
-Скриншот проблемного кадра (`artifacts/problem_frame.jpg`) обновляется автоматически по самому неоднозначному моменту рядом с ROI.
-<!-- AUTO_RESULTS_END -->
+### 1. Install dependencies
 
-Для этого видео есть как короткие повторные подходы, так и длинные периоды пустого стола, поэтому среднее значение важно смотреть вместе со списком отдельных задержек из `artifacts/delays.csv`.
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-## Пример проблемного кадра
+### 2. Offline validation on a short slice
 
-Ниже показан характерный сложный кадр, который `main.py` автоматически сохраняет для отчёта. Подобные сцены с частичным перекрытием гостя лампой, движением рядом со столиком или одновременным присутствием нескольких людей были основным источником ложных срабатываний на ранних итерациях.
+```powershell
+.\.venv\Scripts\python.exe main.py --video videos/video_2.mp4 --config configs/dodo_demo.toml --deployment-id dodo-demo-video-2 --start-sec 390 --max-frames 900
+```
 
-В текущей версии большая часть таких случаев компенсируется за счёт трекинга, проверки якорной точки человека внутри ROI, краткого удержания состояния `occupied` и дебаунса смены состояний. Поэтому этот кадр приведён не как пример поломки решения, а как пример сложного сценария, который прототип должен отрабатывать устойчиво.
+### 3. Continuous worker validation on the same slice
 
-![Problem frame](artifacts/problem_frame.jpg)
+```powershell
+.\.venv\Scripts\python.exe -m table_cleaning_cv.stream_worker --video videos/video_2.mp4 --config configs/pyrus_smoke.toml --deployment-id dodo-pyrus-smoke-video-2 --start-sec 390 --max-frames 900 --heartbeat-sec 15
+```
+
+### 4. Replay unsynced events
+
+```powershell
+.\.venv\Scripts\python.exe -m table_cleaning_cv.replay_pyrus --config configs/pyrus_smoke.toml --event-db artifacts/stream_event_store.sqlite
+```
+
+For local or CI safety, Pyrus credentials are not stored in the repo. They should be provided through environment variables referenced by the TOML config.
+
+## Verified Quality Bar
+
+At the current stage, the repo already has:
+
+- `34` passing automated tests;
+- validated event generation on known video segments;
+- validated live-style worker execution on a short file slice;
+- validated Pyrus form sync with Russian waiter fields;
+- validated file upload into the `скриншот` field.
+
+## What Is Next Before Deployment
+
+The next workstream is not “research” anymore. It is deployment preparation.
+
+My priority order from here is:
+
+1. package the worker for deployment with environment-based configuration;
+2. run a longer RTSP / live-camera soak test with reconnect scenarios;
+3. add service-level monitoring and a simple health endpoint or supervisor model;
+4. finalize the production Pyrus form and permissions model;
+5. prepare pilot rollout instructions for one real restaurant setup.
+
+## Why This Matters
+
+This project is meant to show more than detection quality. It shows that I can take a CV prototype and move it toward a production system with:
+
+- clear contracts;
+- operational safety;
+- real business workflow integration;
+- Russian operator UX;
+- deployment readiness as the next concrete step.
