@@ -1,66 +1,74 @@
-# Table Cleaning CV для Dodo Pizza Russia
+# Table Cleaning CV для Dodo Pizza в России
 
-[English Version](./README.md) | [Production Plan](./docs/pyrus-production-plan.md) | [План Production Readiness](./docs/pyrus-production-plan.ru.md)
+[English Version](./README.md) | [Production Plan](./docs/pyrus-production-plan.md) | [План подготовки к продакшену](./docs/pyrus-production-plan.ru.md)
 
-Этот репозиторий — мой production-oriented CV проект для Dodo Pizza Russia. Задача проекта простая: понимать, когда столик освободился, когда к нему снова подошёл гость, и отправлять понятное waiter-facing событие в Pyrus на русском языке.
+Этот репозиторий — мой проект по компьютерному зрению для Dodo Pizza в России. Его задача — определять, когда столик освободился, когда к нему снова подошёл гость, и отправлять в Pyrus понятное событие для сотрудников зала на русском языке.
 
-Я начинал с одноразового прототипа на одном видео, но ветка `codex/pyrus-production-readiness` уже не выглядит как demo script. Сейчас это структурированный runtime с локальным event store, continuous worker для камер и реальной интеграцией с Pyrus, которая создаёт русскоязычные waiter-задачи со скриншотами.
+Проект начинался как прототип на одном видео, но теперь это уже не разовая демо-версия. В репозитории есть структурированный код, локальное хранилище событий, потоковый воркер для длительной обработки и рабочая интеграция с Pyrus, которая создаёт русскоязычные задачи со скриншотами.
+
+## Что Делает Система
+
+- отслеживает один откалиброванный столик на камеру;
+- фиксирует события `table_empty`, `table_occupied` и `approach_after_empty`;
+- сначала сохраняет нормализованные события локально, а уже потом при необходимости отправляет их наружу;
+- создаёт задачи в Pyrus на русском языке;
+- поддерживает и офлайн-проверку на видео, и длительную обработку потокового источника.
 
 ## Что Уже Сделано
 
-### 1. Прототип переведён в нормальную структуру проекта
+### 1. Прототип превращён в нормальную структуру проекта
 
-Монолитный скрипт разложен в пакет `table_cleaning_cv/`. Сейчас проект разбит на отдельные части:
+Исходный монолитный скрипт разложен по модулям в пакете `table_cleaning_cv/`. Сейчас проект разделён на части, отвечающие за:
 
-- runtime config;
-- ROI и camera calibration;
-- detection / state tracking;
-- analytics и event contracts;
-- storage и replay;
-- интеграция с Pyrus;
-- continuous stream processing.
+- конфигурацию;
+- ROI и калибровку камер;
+- детекцию и отслеживание состояния;
+- аналитику и схему событий;
+- хранение и повторную отправку событий;
+- интеграцию с Pyrus;
+- потоковую обработку.
 
-Это уже не “один скрипт на удачу”, а кодовая база, которую можно дальше готовить к деплою.
+Это уже кодовая база, которую можно развивать как сервис, а не разовый скрипт.
 
-### 2. Добавлен typed config и per-camera calibration
+### 2. Добавлена типизированная конфигурация и калибровка по камерам
 
-Проект теперь работает через TOML-конфиги с deployment-level настройками:
+Проект теперь использует TOML-конфиги с настройками на уровне конкретной точки:
 
 - ресторан;
 - камера;
 - столик;
 - ROI;
-- time zone;
+- часовой пояс;
 - настройки Pyrus.
 
-Это значит, что один и тот же runtime можно использовать для разных точек и разных камер, не переписывая код под каждую установку.
+Благодаря этому один и тот же код можно использовать для разных ресторанов и разных камер без ручных правок внутри пайплайна.
 
-### 3. Введён production event contract и локальная персистентность
+### 3. Введена схема событий и локальная персистентность
 
-Каждое business event теперь сохраняется как нормализованное событие до отправки наружу:
+Каждое событие теперь сохраняется в нормализованном виде ещё до отправки во внешние системы:
 
 - `artifacts/events.normalized.jsonl`
 - `artifacts/event_store.sqlite`
 
 Это даёт:
 
-- durable storage;
-- replay упавших sync;
-- idempotent обработку событий;
-- чистую границу между CV пайплайном и workflow-интеграцией.
+- надёжное хранение;
+- безопасную повторную отправку после сбоев;
+- идемпотентную обработку;
+- чистую границу между CV-пайплайном и бизнес-интеграцией.
 
-### 4. Интеграция с Pyrus уже рабочая
+### 4. Интеграция с Pyrus уже работает на практике
 
-В проекте есть полноценный Pyrus adapter:
+В проекте есть полноценный интеграционный слой для Pyrus:
 
-- authentication;
-- upload файлов;
+- аутентификация;
+- загрузка файлов;
 - создание задач;
-- field mapping;
-- replay;
-- русскоязычный waiter-facing mapping.
+- маппинг полей;
+- повторная отправка несинхронизированных событий;
+- русскоязычное заполнение формы для сотрудников ресторана.
 
-Текущий smoke-конфиг лежит в [configs/pyrus_smoke.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/pyrus_smoke.toml). Он уже замаплен на русскую форму Pyrus с полями:
+Тестовый конфиг находится в [configs/pyrus_smoke.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/pyrus_smoke.toml). Он уже подключён к русской форме Pyrus с полями:
 
 - `Что произошло`
 - `Ресторан`
@@ -70,23 +78,23 @@
 - `статус`
 - `скриншот`
 
-### 5. Добавлен continuous worker для камер
+### 5. Добавлен потоковый воркер для камер
 
-В проекте есть long-running worker [stream_worker.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/stream_worker.py), который:
+В проекте есть отдельный потоковый воркер [stream_worker.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/stream_worker.py), который:
 
-- переподключается к источнику с exponential backoff;
+- автоматически переподключается к источнику с экспоненциальной задержкой;
 - пишет heartbeat в JSONL и SQLite;
-- эмитит события rolling-режимом, не дожидаясь конца файла или сессии;
-- умеет отправлять подходящие события в Pyrus сразу;
+- фиксирует события по мере их появления, не дожидаясь конца видео или сессии;
+- может сразу отправлять подходящие события в Pyrus;
 - не падает, если Pyrus временно недоступен.
 
-Это важный production шаг: при ошибке Pyrus worker продолжает обрабатывать камеру, а само событие остаётся локально и может быть догружено через replay.
+Это важный шаг к продакшену: при проблеме на стороне Pyrus обработка камеры продолжается, а событие остаётся в локальном хранилище и может быть отправлено позже.
 
-### 6. Добавлены отдельные screenshot на каждое событие
+### 6. Для каждого события создаётся отдельный скриншот
 
-Теперь проект сохраняет не только общий debug frame, а отдельный screenshot для каждого business event. Этот screenshot прикрепляется к нормализованному событию и затем уходит в file field формы Pyrus.
+Теперь проект сохраняет не только общий отладочный кадр, но и отдельный скриншот для каждого события. Этот файл привязывается к нормализованному событию и затем отправляется в поле `скриншот` в Pyrus.
 
-Для оператора это намного лучше: waiter видит именно момент события, а не случайный “проблемный кадр”.
+Для сотрудников это гораздо удобнее: они видят именно момент события, а не случайный технический кадр.
 
 ## Что Уже Провалидировано
 
@@ -102,33 +110,33 @@
 - `table_empty` в `00:06:50.667`
 - `approach_after_empty` в `00:06:52.667`
 
-Задержка составляет `2.0s`. Это хороший demo case, потому что он показывает не просто детекцию человека, а именно бизнес-логику вокруг готовности столика.
+Задержка между этими событиями составляет `2.0s`. Это хороший демонстрационный сценарий, потому что он показывает не просто наличие человека в кадре, а именно бизнес-логику вокруг готовности столика.
 
-Самое важное: continuous worker уже был проверен с реальным Pyrus аккаунтом и реальной русской waiter-facing формой. Последний worker smoke run создал реальную задачу в Pyrus и положил туда event-specific screenshot, а не общий debug frame.
+Самое важное: потоковый путь уже проверен с реальным аккаунтом Pyrus и реальной русской формой. Последний тестовый прогон создал задачу в Pyrus и прикрепил к ней именно скриншот события, а не общий отладочный кадр.
 
 ## Текущая Архитектура
 
 ```text
-camera / video
-    -> ROI-calibrated CV pipeline
-    -> normalized business events
-    -> local JSONL + SQLite event store
-    -> optional live Pyrus sync
-    -> waiter-facing task in Russian
+камера / видео
+    -> CV-пайплайн с калибровкой зоны столика
+    -> нормализованные события
+    -> локальное хранилище JSONL + SQLite
+    -> при необходимости синхронизация с Pyrus
+    -> задача для сотрудников в Pyrus
 ```
 
-Для production это правильная форма: Pyrus используется как workflow layer, а не как real-time source of truth для CV.
+Для продакшена это правильная схема: Pyrus используется как слой рабочих процессов, а не как источник истины для онлайн-инференса.
 
 ## Структура Репозитория
 
-- [main.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/main.py) — совместимый entrypoint
-- [table_cleaning_cv/app.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/app.py) — batch runtime
-- [table_cleaning_cv/stream_worker.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/stream_worker.py) — continuous worker
-- [table_cleaning_cv/integrations/pyrus](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/integrations/pyrus) — клиент и mapping для Pyrus
-- [table_cleaning_cv/storage.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/storage.py) — SQLite persistence и replay support
-- [configs/dodo_demo.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/dodo_demo.toml) — demo deployment config
-- [configs/pyrus_smoke.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/pyrus_smoke.toml) — waiter-form Pyrus smoke config
-- [tests](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/tests) — unit и integration tests
+- [main.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/main.py) — совместимый входной скрипт
+- [table_cleaning_cv/app.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/app.py) — пакетный режим обработки
+- [table_cleaning_cv/stream_worker.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/stream_worker.py) — потоковый воркер
+- [table_cleaning_cv/integrations/pyrus](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/integrations/pyrus) — клиент, маппинг и сервис синхронизации для Pyrus
+- [table_cleaning_cv/storage.py](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/table_cleaning_cv/storage.py) — SQLite-хранилище и поддержка повторной отправки
+- [configs/dodo_demo.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/dodo_demo.toml) — пример конфигурации развёртывания
+- [configs/pyrus_smoke.toml](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/configs/pyrus_smoke.toml) — тестовый конфиг для формы Pyrus
+- [tests](C:/Users/Администратор/Desktop/dodo/table-cleaning-cv-prototype/tests) — модульные и интеграционные тесты
 
 ## Как Запускать
 
@@ -144,48 +152,48 @@ camera / video
 .\.venv\Scripts\python.exe main.py --video videos/video_2.mp4 --config configs/dodo_demo.toml --deployment-id dodo-demo-video-2 --start-sec 390 --max-frames 900
 ```
 
-### 3. Проверка continuous worker на том же отрезке
+### 3. Проверка потокового воркера на том же отрезке
 
 ```powershell
 .\.venv\Scripts\python.exe -m table_cleaning_cv.stream_worker --video videos/video_2.mp4 --config configs/pyrus_smoke.toml --deployment-id dodo-pyrus-smoke-video-2 --start-sec 390 --max-frames 900 --heartbeat-sec 15
 ```
 
-### 4. Replay неуспешно синхронизированных событий
+### 4. Повторная отправка несинхронизированных событий
 
 ```powershell
 .\.venv\Scripts\python.exe -m table_cleaning_cv.replay_pyrus --config configs/pyrus_smoke.toml --event-db artifacts/stream_event_store.sqlite
 ```
 
-Pyrus credentials в репозиторий не кладутся. Они должны приходить через environment variables, указанные в TOML-конфиге.
+Данные для доступа к Pyrus не хранятся в репозитории. Они должны передаваться через переменные окружения, указанные в TOML-конфиге.
 
-## Что Можно Считать Уже Готовым
+## Что Уже Можно Считать Готовым
 
 На текущем этапе в репозитории уже есть:
 
-- `34` passing tests;
-- проверенные event transitions на коротких видео-сегментах;
-- проверенный worker flow на file-backed validation run;
-- проверенный live-style sync в Pyrus;
-- проверенная загрузка screenshot в поле `скриншот`.
+- `34` проходящих теста;
+- проверенные переходы состояний на коротких видео-сегментах;
+- проверенный потоковый режим на коротком фрагменте файла;
+- проверенная синхронизация формы Pyrus с русскими полями;
+- проверенная загрузка файла в поле `скриншот`.
 
-## Что Дальше До Деплоя
+## Что Дальше Перед Деплоем
 
-Следующий этап для меня — уже не исследование, а deployment preparation.
+Следующий этап — уже не исследование, а подготовка к развёртыванию.
 
 Приоритет такой:
 
-1. упаковать worker для деплоя с environment-based конфигом;
-2. провести более длинный RTSP / live-camera soak test с reconnect сценариями;
-3. добавить service-level monitoring и health/supervisor слой;
-4. финализировать production Pyrus form и права доступа;
-5. подготовить pilot rollout для одной реальной точки.
+1. упаковать воркер для деплоя с конфигурацией через переменные окружения;
+2. провести более длинную проверку на RTSP или живой камере со сценариями переподключения;
+3. добавить мониторинг и базовый слой контроля состояния и перезапуска;
+4. зафиксировать финальную рабочую форму Pyrus и права доступа;
+5. подготовить пакет материалов для пилотного запуска на одной точке.
 
 ## Почему Этот Репозиторий Важен
 
-Для меня этот проект показывает не только детекцию, но и умение перевести CV prototype в production-minded систему с:
+Для меня этот проект показывает не только качество детекции, но и умение перевести CV-прототип в систему, которая действительно готовится к продакшену:
 
-- понятным event contract;
-- безопасной локальной персистентностью;
-- устойчивой интеграцией с бизнес workflow;
-- русским operator UX;
-- понятным следующим шагом до реального deployment.
+- с понятной схемой событий;
+- с безопасным локальным хранением;
+- с устойчивой интеграцией в бизнес-процессы;
+- с удобным интерфейсом для русскоязычных сотрудников;
+- с ясным следующим шагом до реального развёртывания.

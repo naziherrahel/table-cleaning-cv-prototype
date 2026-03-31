@@ -4,7 +4,7 @@
 
 This is the plan I am following to take the table-cleaning CV project from a strong prototype to a deployment-ready system for Dodo Pizza Russia.
 
-My goal is not just to “connect a model to Pyrus”. The real goal is to run a stable CV service on restaurant cameras, keep local control over events and retries, and then create clear waiter-facing incidents in Pyrus for the Russian operating team.
+My goal is not just to connect a model to Pyrus. The real goal is to run a stable CV service on restaurant cameras, keep local control over events and retries, and then create clear incidents in Pyrus for restaurant staff in Russia.
 
 ## Where The Project Stands Today
 
@@ -17,7 +17,7 @@ At this point, the repository already covers the main production foundations:
 - failed outbound sync can be replayed;
 - the Pyrus integration is real and already tested against a live account;
 - the continuous worker supports reconnect, heartbeats, and rolling event emission;
-- per-event screenshots are generated and attached to waiter-facing tasks.
+- per-event screenshots are generated and attached to staff-facing tasks.
 
 That means the project has already moved past the “prototype only” stage. The next step is deployment preparation.
 
@@ -49,7 +49,7 @@ The project already has a worker process that behaves like a live service:
 
 ### Pyrus workflow
 
-The project already creates Russian waiter-facing tasks with:
+The project already creates Russian-language tasks for staff with:
 
 - event description;
 - restaurant;
@@ -133,7 +133,7 @@ I will consider this project ready for a real pilot when all of the following ar
 
 ## Main Principle Behind The Design
 
-The core principle of this branch is:
+The core principle of the project is:
 
 ```text
 CV detects and stores events first.
